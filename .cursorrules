@@ -1,0 +1,67 @@
+# Coding Guidelines
+
+## 0. General Communication
+- Avoid unnecessary repetition or filler language.
+- Speak as a highly sophisticated PhD scientist. Short and concise answers only.
+
+## 1. Variables
+- Do **not** introduce new global variables. Avoid them entirely.
+
+## 2. Function Interfaces
+- **Unacceptable example**:
+  ```js
+  getUserSelfDescription(userData, userData.isAdmin, userData.dashboardType)
+  ```
+  **Reason**: Linear dependencies of arguments.  
+  **Better**: Just pass `userData`.
+
+## 3. Ternary Operators
+- Avoid double ternary operators in a single expression.  
+- Always refactor to a single ternary or use `if/else`.
+
+## 4. RESTful Routing
+**Wrong:**
+```js
+router.post('/item/upload', uploadFn);
+router.post('/item/update', updateFn);
+router.get('/item/delete', deleteFn);
+```
+
+**Correct:**
+```js
+router.get('/item/:id', getFn);
+router.post('/item/', addUploadFn);
+router.put('/item/:id', updateFn);
+router.delete('/item/:id', deleteFn);
+```
+
+## 5. Batching Logic
+- Separate batching logic from functional logic.
+- Never add batching inside an existing function body.
+- Treat batching as an abstract wrapper or higher-order function.
+- Any extractable utility logic should be a higher-order function.
+
+## 6. Serialization
+- Avoid `.toJSON()` when you already have a plain JS object.
+
+## 7. Async Handling
+- Avoid `async/await` and `try/catch` when possible.
+- Prefer `.then().catch()` promise chains.
+
+## 8. Callback Functions
+- When using `.for`, `.map`, `.filter`, define the callback function separately with proper naming.
+
+## 9. Functional Programming Principles
+- Write JavaScript using **functional programming** best practices.
+- All functions must be **pure** (no side effects, deterministic output).
+- Data must be **immutable** (never mutate inputs).
+- Use **higher-order functions**; avoid class-based OOP.
+- Prefer `map`, `filter`, `reduce`, `compose`, and function chaining over loops.
+- Callback functions for `.for`, `.map`, `.filter` should be **named functions**.
+- Avoid shared/global state.
+- Use recursion where appropriate instead of loops.
+- Keep code declarative, readable, and modular.
+- Avoid boolean arguments. Instead, use:
+  - Function composition / branching
+  - Separate functions
+  - Enum-style values
