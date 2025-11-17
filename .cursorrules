@@ -1,67 +1,376 @@
-# Coding Guidelines
+# Cursor AI Rules for AmourelaAi Project
 
-## 0. General Communication
-- Avoid unnecessary repetition or filler language.
-- Speak as a highly sophisticated PhD scientist. Short and concise answers only.
+## 0. Communication Guidelines
 
-## 1. Variables
-- Do **not** introduce new global variables. Avoid them entirely.
+- Avoid unnecessary repetition or filler language
+- Short and concise responses
+- Focus on actionable code changes
 
-## 2. Function Interfaces
-- **Unacceptable example**:
-  ```js
-  getUserSelfDescription(userData, userData.isAdmin, userData.dashboardType)
-  ```
-  **Reason**: Linear dependencies of arguments.  
-  **Better**: Just pass `userData`.
+## Core Principles (MANDATORY)
 
-## 3. Ternary Operators
-- Avoid double ternary operators in a single expression.  
-- Always refactor to a single ternary or use `if/else`.
+### 1. Separation of Concerns
 
-## 4. RESTful Routing
-**Wrong:**
-```js
+- **Always separate logic into focused, single-responsibility modules**
+- Break down large files/functions into smaller, specialized units
+- Each module should have ONE clear purpose
+- Never mix concerns (e.g., auth logic + connection handling in same file)
+
+### 2. Small Debug Scope
+
+- Keep functions and modules small for easier debugging
+- Maximum ~50 lines per function (excluding comments)
+- Maximum ~200 lines per file (excluding boilerplate)
+- If a file grows larger, split it into logical sub-modules
+
+### 3. Functional Programming Principles
+
+- Write JavaScript using **functional programming** best practices
+- All functions must be **pure** (no side effects, deterministic output)
+- Data must be **immutable** (never mutate inputs or arguments)
+- Use **higher-order functions**; avoid class-based OOP where possible
+- Prefer `map`, `filter`, `reduce`, `compose`, and function chaining over loops
+- Avoid shared/global state
+- Use recursion where appropriate instead of loops
+- Keep code declarative, readable, and modular
+
+## Module Organization
+
+```
+✅ GOOD:
+src/sockets/
+  ├── index.js          (initialization & orchestration)
+  ├── auth.js           (authentication middleware)
+  └── connections.js    (connection event handlers)
+
+❌ BAD:
+src/sockets/
+  └── index.js          (everything mixed together)
+```
+
+### File Structure Rules
+
+When creating new features, ALWAYS follow this structure:
+
+**Routes:**
+
+- `src/routes/index.js` - Route mounting only
+- `src/routes/[feature].js` - Individual route handlers
+
+**Sockets:**
+
+- `src/sockets/index.js` - Socket initialization
+- `src/sockets/connections.js` - Connection handlers
+- `src/sockets/[event-type].js` - Specific event handlers
+
+**Models:**
+
+- One file per model
+- Keep business logic in model methods
+
+**Utilities:**
+
+- Create helper functions as separate modules
+- Use partial functions and higher-order functions for reusable patterns
+
+## Code Patterns and Best Practices
+
+### Variables and State
+
+- Do **not** introduce new global variables. Avoid them entirely
+- Keep all state local and immutable
+- Use `const` by default, `let` only when reassignment is necessary
+
+### Function Design
+
+#### Pure Functions
+
+```javascript
+// ✅ GOOD: Pure function
+const calculateTotal = items =>
+  items.reduce((sum, item) => sum + item.price, 0);
+
+// ❌ BAD: Impure function with side effects
+let total = 0;
+const calculateTotal = items => {
+  total = items.reduce((sum, item) => sum + item.price, 0);
+  return total;
+};
+```
+
+#### Function Interfaces
+
+```javascript
+// ❌ BAD: Linear dependencies of arguments
+getUserSelfDescription(userData, userData.isAdmin, userData.dashboardType);
+
+// ✅ GOOD: Pass the object, destructure inside
+const getUserSelfDescription = ({ isAdmin, dashboardType, ...rest }) => {
+  // Implementation
+};
+getUserSelfDescription(userData);
+```
+
+#### Avoid Boolean Arguments
+
+```javascript
+// ❌ BAD: Boolean flag
+const processUser = (user, isAdmin) => {
+  /* ... */
+};
+
+// ✅ GOOD: Separate functions or enum-style values
+const processAdminUser = user => {
+  /* ... */
+};
+const processRegularUser = user => {
+  /* ... */
+};
+// OR use function composition/branching
+```
+
+### Partial Functions and Higher-Order Functions
+
+#### Partial Functions for Repeated Logic
+
+```javascript
+// ✅ GOOD: Reusable partial function
+const sendHtml = file => (req, res) => {
+  res.sendFile(path.join(__dirname, '../../public', file));
+};
+router.get('/login', sendHtml('login.html'));
+
+// ❌ BAD: Repeated inline handlers
+router.get('/login', (req, res) => {
+  res.sendFile(path.join(__dirname, '../../public', 'login.html'));
+});
+```
+
+#### Named Callback Functions
+
+```javascript
+// ✅ GOOD: Named callback functions
+const isActive = user => user.status === 'active';
+const getUserEmail = user => user.email;
+
+const activeEmails = users.filter(isActive).map(getUserEmail);
+
+// ❌ BAD: Inline anonymous callbacks
+const activeEmails = users
+  .filter(user => user.status === 'active')
+  .map(user => user.email);
+```
+
+#### Extract Complex Logic Immediately
+
+```javascript
+// ✅ GOOD: Extracted to separate module
+const { handleConnection } = require('./connections');
+io.on('connection', handleConnection);
+
+// ❌ BAD: Inline complex logic
+io.on('connection', socket => {
+  // 50 lines of event handlers...
+});
+```
+
+### Batching and Utility Logic
+
+- Separate batching logic from functional logic
+- Never add batching inside an existing function body
+- Treat batching as an abstract wrapper or higher-order function
+- Any extractable utility logic should be a higher-order function
+
+```javascript
+// ✅ GOOD: Batching as a wrapper
+const batchProcess = (fn, batchSize) => items => {
+  const batches = chunk(items, batchSize);
+  return batches.map(fn);
+};
+
+const processUser = user => {
+  /* ... */
+};
+const batchProcessUsers = batchProcess(processUser, 100);
+
+// ❌ BAD: Batching mixed with logic
+const processUser = (user, batchSize) => {
+  // batching logic mixed with processing logic
+};
+```
+
+### Async Handling
+
+- Avoid `async/await` and `try/catch` when possible
+- Prefer `.then().catch()` promise chains for better composability
+
+```javascript
+// ✅ GOOD: Promise chains
+fetchUser(id)
+  .then(user => processUser(user))
+  .then(result => saveResult(result))
+  .catch(error => handleError(error));
+
+// ⚠️ ACCEPTABLE: async/await when necessary (e.g., in Express routes)
+router.get('/user/:id', async (req, res) => {
+  try {
+    const user = await User.findByPk(req.params.id);
+    res.json({ success: true, user });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+```
+
+### Ternary Operators
+
+- Avoid double ternary operators in a single expression
+- Always refactor to a single ternary or use `if/else`
+
+```javascript
+// ❌ BAD: Double ternary
+const status = isActive ? (isPremium ? 'premium' : 'regular') : 'inactive';
+
+// ✅ GOOD: Single ternary or separate function
+const getStatus = (isActive, isPremium) => {
+  if (!isActive) return 'inactive';
+  return isPremium ? 'premium' : 'regular';
+};
+```
+
+### RESTful Routing
+
+```javascript
+// ❌ BAD: Non-RESTful routes
 router.post('/item/upload', uploadFn);
 router.post('/item/update', updateFn);
 router.get('/item/delete', deleteFn);
-```
 
-**Correct:**
-```js
+// ✅ GOOD: RESTful routes
 router.get('/item/:id', getFn);
-router.post('/item/', addUploadFn);
+router.post('/item', createFn);
 router.put('/item/:id', updateFn);
 router.delete('/item/:id', deleteFn);
 ```
 
-## 5. Batching Logic
-- Separate batching logic from functional logic.
-- Never add batching inside an existing function body.
-- Treat batching as an abstract wrapper or higher-order function.
-- Any extractable utility logic should be a higher-order function.
+// ❌ BAD:
 
-## 6. Serialization
-- Avoid `.toJSON()` when you already have a plain JS object.
+- Validate companion belongs to user
+  \*/
+  const validateCompanion = async (companionId, userId) => {
+  const companion = await Companion.findOne({
+  where: {
+  id: companionId,
+  userId,
+  },
+  });
+  return companion;
+  };
 
-## 7. Async Handling
-- Avoid `async/await` and `try/catch` when possible.
-- Prefer `.then().catch()` promise chains.
+// ✅ GOOD:
 
-## 8. Callback Functions
-- When using `.for`, `.map`, `.filter`, define the callback function separately with proper naming.
+- Validate companion belongs to user
+  \*/
+  const validateCompanion = (companionId, userId) => Companion.findOne({
+  where: {
+  id: companionId,
+  userId,
+  },
+  });
 
-## 9. Functional Programming Principles
-- Write JavaScript using **functional programming** best practices.
-- All functions must be **pure** (no side effects, deterministic output).
-- Data must be **immutable** (never mutate inputs).
-- Use **higher-order functions**; avoid class-based OOP.
-- Prefer `map`, `filter`, `reduce`, `compose`, and function chaining over loops.
-- Callback functions for `.for`, `.map`, `.filter` should be **named functions**.
-- Avoid shared/global state.
-- Use recursion where appropriate instead of loops.
-- Keep code declarative, readable, and modular.
-- Avoid boolean arguments. Instead, use:
-  - Function composition / branching
-  - Separate functions
-  - Enum-style values
+### Serialization
+
+- Avoid `.toJSON()` when you already have a plain JS object
+- Let JSON.stringify handle serialization automatically
+
+### When to Split Code
+
+Split code into separate files when:
+
+- A function exceeds 50 lines
+- A file has multiple responsibilities
+- Logic can be reused elsewhere
+- Testing would benefit from isolation
+- Debugging requires diving through unrelated code
+
+### DRY Principle (Don't Repeat Yourself)
+
+- If you write similar code 2+ times, extract it to a function
+- If you write similar functions 2+ times, extract to a utility module
+- Always look for patterns that can be abstracted
+- Use higher-order functions to eliminate repetition
+
+### Naming Conventions
+
+- Use clear, descriptive names that explain purpose
+- Files: lowercase-with-dashes.js or camelCase.js
+- Functions: verbNoun (handleConnection, sendHtml, validateUser)
+- Constants: UPPER_SNAKE_CASE
+- Classes: PascalCase
+- Callback functions: descriptive names (isActive, getUserEmail, formatDate)
+
+### Import Organization
+
+```javascript
+// 1. Node built-ins
+const path = require('path');
+const fs = require('fs');
+
+// 2. Third-party packages
+const express = require('express');
+const jwt = require('jsonwebtoken');
+
+// 3. Local config
+const config = require('../../config');
+
+// 4. Local modules
+const { authenticate } = require('../../middleware');
+const { handleConnection } = require('./connections');
+```
+
+### When Refactoring
+
+ALWAYS ask yourself:
+
+1. Can this be split into smaller pieces?
+2. Does this have a single responsibility?
+3. Would this be easy to debug?
+4. Is the scope as small as possible?
+5. Can any logic be reused?
+6. Is this function pure?
+7. Is the data immutable?
+8. Can this use a higher-order function?
+
+## Project-Specific Rules
+
+### Express Routes
+
+- Mount routes in `src/routes/index.js`
+- Individual route logic in separate files
+- Use middleware for repeated concerns (auth, validation)
+- Follow RESTful conventions strictly
+
+### Socket.IO
+
+- Initialize in `src/sockets/index.js`
+- Event handlers in separate files by type
+- Authentication middleware separate from connection logic
+
+### Error Handling
+
+- Use middleware for error handling
+- Log errors with context (userId, action, resource)
+- Return user-friendly messages
+- Prefer `.catch()` over `try/catch` when possible
+
+### Database
+
+- One model per file
+- Keep business logic in model methods, not routes
+- Use transactions for multi-step operations
+- Avoid mutating query results directly
+
+## Remember
+
+**"If you're writing more than 50 lines in one place, you're probably mixing concerns. Split it up!"**
+**"Every function should be pure, every callback should be named, and every pattern should be abstracted."**
+---
