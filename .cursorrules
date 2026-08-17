@@ -99,6 +99,8 @@ const calculateTotal = items => {
 
 #### Function Interfaces
 
+Use TypeScript, or JSDoc types on every exported function.
+
 ```javascript
 // ❌ BAD: Linear dependencies of arguments
 getUserSelfDescription(userData, userData.isAdmin, userData.dashboardType);
